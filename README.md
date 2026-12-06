@@ -71,3 +71,7 @@ Fonctionnalités Complémentaires
 
 
 * **Multilinguisme et modale des règles :** Un sélecteur dédié permet de basculer instantanément toute l'interface et le journal entre le français et l'anglais, complété par une fenêtre de règles détaillées et une pluie de confettis lors de la victoire.
+
+<img width="1919" height="1079" alt="image" src="https://github.com/user-attachments/assets/e1ed688f-d9aa-4e77-94f7-eca1b4651b1e" />
+
+Prévisualiser : 
