@@ -33,7 +33,9 @@ Additional Features
 
 * **Multilingual & Rules Modal:** A dedicated switch instantly translates the entire interface, player defaults, and game logs between French and English, accompanied by an illustrated rules modal and a confetti celebration upon victory.
 
+<img width="1919" height="1079" alt="image" src="https://github.com/user-attachments/assets/472d26e5-ecd8-4b32-9a56-baf9fb1b038d" />
 
+Preview : 
 
 ---
 
