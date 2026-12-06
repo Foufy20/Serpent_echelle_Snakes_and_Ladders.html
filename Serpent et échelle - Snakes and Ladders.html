@@ -1,0 +1,1669 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title id="page-title">Serpents et Échelles - Simulateur Complet</title>
+    <!-- Chargement de Tailwind CSS pour la mise en page et le design responsive -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chargement de la police ludique Fredoka et Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* Configuration globale et typographie */
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 50%, #fef9c3 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        h1, h2, h3, .font-game {
+            font-family: 'Fredoka', sans-serif;
+        }
+
+        /* Style du plateau de jeu */
+        .board-container {
+            position: relative;
+            width: 100%;
+            max-width: 620px;
+            aspect-ratio: 1 / 1;
+            box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.25), 0 0 0 8px #854d0e, 0 0 0 12px #ca8a04;
+            border-radius: 16px;
+            overflow: hidden;
+            background-color: #fffbeb;
+        }
+
+        .board-grid {
+            display: grid;
+            grid-template-columns: repeat(10, 1fr);
+            grid-template-rows: repeat(10, 1fr);
+            width: 100%;
+            height: 100%;
+        }
+
+        .cell {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 3px 5px;
+            border: 0.5px solid rgba(180, 83, 9, 0.15);
+            user-select: none;
+            transition: background-color 0.2s;
+        }
+
+        .cell-number {
+            font-family: 'Fredoka', sans-serif;
+            font-weight: 600;
+            font-size: clamp(0.65rem, 1.8vw, 0.95rem);
+            line-height: 1;
+            z-index: 1;
+        }
+
+        /* Calque SVG par-dessus les cases pour les serpents et échelles */
+        #overlay-svg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        /* Calque des pions */
+        #tokens-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 20;
+        }
+
+        /* Style et animation fluide des pions */
+        .player-token {
+            position: absolute;
+            width: 6.2%;
+            height: 6.2%;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            transition: top 0.42s cubic-bezier(0.34, 1.45, 0.64, 1), left 0.42s cubic-bezier(0.34, 1.45, 0.64, 1);
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.4), inset 0 2px 4px rgba(255, 255, 255, 0.6);
+            border: 2.5px solid #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Fredoka', sans-serif;
+            font-weight: 700;
+            font-size: clamp(0.6rem, 1.5vw, 0.85rem);
+            color: white;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.6);
+        }
+
+        .player-token.slide-special {
+            transition: top 0.85s cubic-bezier(0.22, 1, 0.36, 1), left 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .player-token.active-turn {
+            animation: pulse-ring 1.5s infinite;
+            z-index: 25;
+        }
+
+        @keyframes pulse-ring {
+            0% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.8), 0 4px 8px rgba(0,0,0,0.5); }
+            70% { box-shadow: 0 0 0 8px rgba(255, 255, 255, 0), 0 4px 8px rgba(0,0,0,0.5); }
+            100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0), 0 4px 8px rgba(0,0,0,0.5); }
+        }
+
+        /* Simulateur de Dé 3D CSS */
+        .scene-3d {
+            width: 76px;
+            height: 76px;
+            perspective: 400px;
+        }
+
+        .cube {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.75s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .cube.rolling {
+            animation: spin-dice 0.6s linear infinite;
+        }
+
+        @keyframes spin-dice {
+            0% { transform: rotateX(0deg) rotateY(0deg) rotateZ(0deg); }
+            50% { transform: rotateX(180deg) rotateY(270deg) rotateZ(90deg); }
+            100% { transform: rotateX(360deg) rotateY(360deg) rotateZ(360deg); }
+        }
+
+        .cube-face {
+            position: absolute;
+            width: 76px;
+            height: 76px;
+            background: linear-gradient(145deg, #ffffff, #f1f5f9);
+            border: 2px solid #cbd5e1;
+            border-radius: 14px;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.08);
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(3, 1fr);
+            padding: 10px;
+            gap: 4px;
+            backface-visibility: hidden;
+        }
+
+        .dot {
+            background-color: #1e293b;
+            border-radius: 50%;
+            width: 100%;
+            height: 100%;
+            box-shadow: inset 0 1px 2px rgba(0,0,0,0.5);
+        }
+
+        .dot.red {
+            background-color: #dc2626;
+        }
+
+        /* Positionnement des 6 faces du cube 3D */
+        .face-1 { transform: rotateY(0deg) translateZ(38px); }
+        .face-2 { transform: rotateY(90deg) translateZ(38px); }
+        .face-3 { transform: rotateY(180deg) translateZ(38px); }
+        .face-4 { transform: rotateY(-90deg) translateZ(38px); }
+        .face-5 { transform: rotateX(90deg) translateZ(38px); }
+        .face-6 { transform: rotateX(-90deg) translateZ(38px); }
+
+        /* Bouton d'action ludique */
+        .btn-game {
+            transition: all 0.15s ease;
+            box-shadow: 0 5px 0 #15803d;
+        }
+        .btn-game:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 7px 0 #15803d;
+        }
+        .btn-game:active:not(:disabled) {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 #15803d;
+        }
+        .btn-game:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            box-shadow: 0 2px 0 #64748b;
+        }
+
+        /* Barre de défilement personnalisée pour l'historique */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 8px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 8px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        /* Confettis de victoire */
+        .confetti {
+            position: fixed;
+            width: 10px;
+            height: 10px;
+            z-index: 100;
+            pointer-events: none;
+            animation: fall linear forwards;
+        }
+        @keyframes fall {
+            to {
+                transform: translateY(105vh) rotate(720deg);
+            }
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased selection:bg-amber-200 flex flex-col min-h-screen">
+
+    <!-- En-tête de l'application -->
+    <header class="max-w-7xl w-full mx-auto px-4 pt-4 pb-2 flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+            <div class="bg-amber-500 text-white p-2.5 rounded-2xl shadow-md transform -rotate-3">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-7 w-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+                </svg>
+            </div>
+            <div>
+                <h1 id="main-title" class="text-2xl sm:text-3xl font-bold text-emerald-900 tracking-tight">Serpents & Échelles</h1>
+                <p id="main-subtitle" class="text-xs sm:text-sm text-emerald-700 font-medium">Le jeu de plateau classique interactif</p>
+            </div>
+        </div>
+
+        <!-- Contrôles rapides (Langue, Son & Règles) -->
+        <div class="flex flex-wrap items-center gap-2">
+            <!-- Sélecteur de langue FRENCH - ENGLISH -->
+            <div class="flex items-center bg-white rounded-xl p-1 shadow-sm border border-slate-200" role="group" aria-label="Language selector">
+                <label class="cursor-pointer">
+                    <input type="radio" name="lang-switch" value="fr" class="sr-only peer" checked>
+                    <span class="block px-2.5 py-1 rounded-lg text-xs sm:text-sm font-bold text-slate-600 peer-checked:bg-emerald-600 peer-checked:text-white transition select-none">FRENCH</span>
+                </label>
+                <label class="cursor-pointer">
+                    <input type="radio" name="lang-switch" value="en" class="sr-only peer">
+                    <span class="block px-2.5 py-1 rounded-lg text-xs sm:text-sm font-bold text-slate-600 peer-checked:bg-emerald-600 peer-checked:text-white transition select-none">ENGLISH</span>
+                </label>
+            </div>
+
+            <button id="toggle-sound-btn" class="flex items-center gap-2 bg-white hover:bg-slate-50 text-slate-700 font-semibold px-3.5 py-2 rounded-xl shadow-sm border border-slate-200 transition" title="Activer ou couper le son">
+                <span id="sound-icon">🔊</span>
+                <span class="hidden sm:inline text-sm" id="sound-label">Son activé</span>
+            </button>
+            <button id="toggle-rules-btn" class="flex items-center gap-1.5 bg-amber-100 hover:bg-amber-200 text-amber-900 font-semibold px-3.5 py-2 rounded-xl shadow-sm border border-amber-300 transition text-sm">
+                <span>📜</span>
+                <span id="rules-btn-label">Règles</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Conteneur principal : Plateau à gauche, Panneau de contrôle à droite -->
+    <main class="max-w-7xl w-full mx-auto px-4 py-4 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start flex-1 mb-6">
+        
+        <!-- Section Plateau de Jeu (7 colonnes sur grand écran) -->
+        <section class="lg:col-span-7 flex flex-col items-center justify-center">
+            <div class="board-container" id="board-wrapper">
+                <!-- Grille 10x10 générée en JS -->
+                <div class="board-grid" id="board-grid"></div>
+                
+                <!-- Calque SVG pour les serpents et échelles -->
+                <svg id="overlay-svg" viewBox="0 0 1000 1000" preserveAspectRatio="none"></svg>
+                
+                <!-- Calque des pions des joueurs -->
+                <div id="tokens-layer"></div>
+            </div>
+
+            <!-- Légende rapide sous le plateau -->
+            <div class="mt-4 flex flex-wrap items-center justify-center gap-4 text-xs sm:text-sm bg-white/80 backdrop-blur-sm px-4 py-2 rounded-2xl border border-emerald-200 shadow-sm">
+                <div class="flex items-center gap-1.5">
+                    <span class="inline-block w-3.5 h-3.5 rounded bg-amber-600 border border-amber-800"></span>
+                    <span id="legend-ladder" class="font-medium text-slate-700">Échelle : Monte vers le haut</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <span class="inline-block w-3.5 h-3.5 rounded-full bg-rose-500 border border-rose-700"></span>
+                    <span id="legend-snake" class="font-medium text-slate-700">Serpent : Glisse vers le bas</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <span id="legend-goal-title" class="font-bold text-amber-600">🏁 Case 100 :</span>
+                    <span id="legend-goal-desc" class="font-medium text-slate-700">Victoire exacte !</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section Panneau Latéral (5 colonnes sur grand écran) -->
+        <aside class="lg:col-span-5 flex flex-col gap-4">
+            
+            <!-- Carte 1 : Configuration de la partie -->
+            <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-md border border-slate-100">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                        <span>⚙️</span> <span id="config-title">Configuration</span>
+                    </h2>
+                    <button id="new-game-btn" class="bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-bold px-3.5 py-1.5 rounded-xl shadow transition flex items-center gap-1.5">
+                        <span>🔄</span> <span id="new-game-label">Nouvelle partie</span>
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label id="label-game-mode" for="game-mode" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Mode de jeu</label>
+                        <select id="game-mode" class="w-full bg-slate-50 border border-slate-200 text-slate-800 text-sm font-medium rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            <option value="1p" id="opt-1p">1 Joueur vs Ordinateur (IA)</option>
+                            <option value="2p" id="opt-2p" selected>2 Joueurs (Local)</option>
+                            <option value="3p" id="opt-3p">3 Joueurs (Local)</option>
+                            <option value="4p" id="opt-4p">4 Joueurs (Local)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label id="label-rule-six" for="rule-six" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Règle du 6</label>
+                        <select id="rule-six" class="w-full bg-slate-50 border border-slate-200 text-slate-800 text-sm font-medium rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            <option value="bonus" id="opt-six-bonus" selected>Rejouer si on fait un 6</option>
+                            <option value="normal" id="opt-six-normal">Tour normal (pas de bonus)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Liste des joueurs et leurs positions actuelles -->
+                <div class="mt-4">
+                    <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5 flex items-center justify-between">
+                        <span id="players-section-title">Joueurs & Pseudos</span>
+                        <span id="players-edit-hint" class="text-[11px] font-normal normal-case text-slate-400">Cliquez sur un nom pour le modifier</span>
+                    </div>
+                    <div id="players-status" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <!-- Généré dynamiquement en JS -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Carte 2 : Zone de lancer de dé et tour actuel -->
+            <div class="bg-white rounded-2xl p-5 shadow-md border border-slate-100 flex flex-col items-center text-center relative overflow-hidden">
+                <div id="turn-banner" class="w-full py-1.5 px-3 rounded-xl mb-4 font-game font-semibold text-base sm:text-lg transition-colors duration-300 bg-emerald-100 text-emerald-900">
+                    Tour de : Joueur 1
+                </div>
+
+                <div class="flex items-center justify-around w-full gap-4 my-1">
+                    <!-- Dé 3D animé -->
+                    <div class="scene-3d" id="dice-container" title="Cliquez pour lancer le dé">
+                        <div class="cube" id="dice-cube">
+                            <!-- Face 1 -->
+                            <div class="cube-face face-1">
+                                <div></div><div></div><div></div>
+                                <div></div><div class="dot red"></div><div></div>
+                                <div></div><div></div><div></div>
+                            </div>
+                            <!-- Face 2 -->
+                            <div class="cube-face face-2">
+                                <div class="dot"></div><div></div><div></div>
+                                <div></div><div></div><div></div>
+                                <div></div><div></div><div class="dot"></div>
+                            </div>
+                            <!-- Face 3 -->
+                            <div class="cube-face face-3">
+                                <div class="dot"></div><div></div><div></div>
+                                <div></div><div class="dot"></div><div></div>
+                                <div></div><div></div><div class="dot"></div>
+                            </div>
+                            <!-- Face 4 -->
+                            <div class="cube-face face-4">
+                                <div class="dot"></div><div></div><div class="dot"></div>
+                                <div></div><div></div><div></div>
+                                <div class="dot"></div><div></div><div class="dot"></div>
+                            </div>
+                            <!-- Face 5 -->
+                            <div class="cube-face face-5">
+                                <div class="dot"></div><div></div><div class="dot"></div>
+                                <div></div><div class="dot"></div><div></div>
+                                <div class="dot"></div><div></div><div class="dot"></div>
+                            </div>
+                            <!-- Face 6 -->
+                            <div class="cube-face face-6">
+                                <div class="dot"></div><div></div><div class="dot"></div>
+                                <div class="dot"></div><div></div><div class="dot"></div>
+                                <div class="dot"></div><div></div><div class="dot"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Résultat et Bouton d'action -->
+                    <div class="flex flex-col items-center gap-2 flex-1 max-w-[210px]">
+                        <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                            <span id="result-label">Résultat :</span> <span id="dice-result-text" class="text-slate-800 font-bold text-base">-</span>
+                        </div>
+                        <button id="roll-btn" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-game font-bold text-lg py-3 px-5 rounded-2xl btn-game flex items-center justify-center gap-2 cursor-pointer">
+                            <span>🎲</span>
+                            <span id="roll-btn-label">Lancer le dé</span>
+                        </button>
+                        <span id="shortcut-hint" class="text-[11px] text-slate-400">Raccourci : Barre d'espace</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Carte 3 : Historique des coups & Légende détaillée -->
+            <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-md border border-slate-100 flex flex-col">
+                <div class="flex items-center justify-between mb-2">
+                    <h3 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                        <span>📋</span> <span id="log-title">Journal de la partie</span>
+                    </h3>
+                    <span id="turn-counter" class="text-xs font-semibold bg-slate-100 text-slate-600 px-2.5 py-0.5 rounded-full">Tour 1</span>
+                </div>
+                
+                <!-- Liste défilante des actions -->
+                <div id="game-log" class="h-44 overflow-y-auto custom-scrollbar bg-slate-50 rounded-xl p-3 border border-slate-100 space-y-2 text-xs sm:text-sm">
+                    <div class="text-slate-500 italic">Bienvenue ! Cliquez sur « Lancer le dé » ou appuyez sur Espace pour commencer.</div>
+                </div>
+
+                <!-- Résumé des raccourcis du plateau -->
+                <div class="mt-3 pt-3 border-t border-slate-100 grid grid-cols-2 gap-2 text-xs">
+                    <div class="bg-emerald-50/70 p-2 rounded-xl border border-emerald-100">
+                        <div id="ladders-box-title" class="font-bold text-emerald-800 mb-1">🪜 Échelles (8)</div>
+                        <div class="text-emerald-700 leading-relaxed" id="ladders-summary"></div>
+                    </div>
+                    <div class="bg-rose-50/70 p-2 rounded-xl border border-rose-100">
+                        <div id="snakes-box-title" class="font-bold text-rose-800 mb-1">🐍 Serpents (8)</div>
+                        <div class="text-rose-700 leading-relaxed" id="snakes-summary"></div>
+                    </div>
+                </div>
+            </div>
+
+        </aside>
+    </main>
+
+    <!-- Crédit HTML fixe en bas à droite (bilingue selon la langue) -->
+    <div class="fixed bottom-3 right-3 sm:bottom-4 sm:right-4 z-40 text-xs sm:text-sm font-semibold text-emerald-900/90 bg-white/90 backdrop-blur-md px-3.5 py-1.5 rounded-xl border border-emerald-200 shadow-lg select-none">
+        <span id="credit-label">Crédit HTML</span> : <span class="font-bold text-emerald-950">Foufy_2.0</span>
+    </div>
+
+    <!-- Modale des Règles du jeu -->
+    <div id="rules-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 transform transition-all">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-2xl font-bold text-emerald-900 flex items-center gap-2">
+                    <span>📜</span> <span id="rules-modal-title">Règles du jeu</span>
+                </h3>
+                <button id="close-rules-btn" class="text-slate-400 hover:text-slate-700 text-2xl font-bold leading-none">&times;</button>
+            </div>
+            <ul id="rules-list" class="space-y-3 text-sm text-slate-600">
+                <li class="flex items-start gap-2.5">
+                    <span class="bg-emerald-100 text-emerald-700 font-bold rounded-full w-6 h-6 flex items-center justify-center shrink-0 mt-0.5">1</span>
+                    <span><strong>Objectif :</strong> Soyez le premier joueur à atteindre exactement la <strong>case 100</strong> en partant de la case 1.</span>
+                </li>
+                <li class="flex items-start gap-2.5">
+                    <span class="bg-emerald-100 text-emerald-700 font-bold rounded-full w-6 h-6 flex items-center justify-center shrink-0 mt-0.5">2</span>
+                    <span><strong>Déplacement :</strong> Lancez le dé et avancez votre pion case par case en suivant la numérotation en zig-zag.</span>
+                </li>
+                <li class="flex items-start gap-2.5">
+                    <span class="bg-amber-100 text-amber-700 font-bold rounded-full w-6 h-6 flex items-center justify-center shrink-0 mt-0.5">3</span>
+                    <span><strong>Échelles :</strong> Si vous terminez votre mouvement au bas d'une échelle, vous grimpez immédiatement jusqu'à son sommet !</span>
+                </li>
+                <li class="flex items-start gap-2.5">
+                    <span class="bg-rose-100 text-rose-700 font-bold rounded-full w-6 h-6 flex items-center justify-center shrink-0 mt-0.5">4</span>
+                    <span><strong>Serpents :</strong> Si vous tombez sur la tête d'un serpent, vous glissez malheureusement jusqu'au bout de sa queue.</span>
+                </li>
+                <li class="flex items-start gap-2.5">
+                    <span class="bg-blue-100 text-blue-700 font-bold rounded-full w-6 h-6 flex items-center justify-center shrink-0 mt-0.5">5</span>
+                    <span><strong>Rebond à 100 & Bonus 6 :</strong> Si votre lancer dépasse 100, votre pion rebondit en arrière du surplus. Faire un <strong>6</strong> offre un lancer supplémentaire (activé par défaut).</span>
+                </li>
+            </ul>
+            <button id="got-it-btn" class="mt-6 w-full bg-emerald-600 hover:bg-emerald-500 text-white font-game font-bold py-2.5 rounded-xl shadow transition">
+                C'est compris, jouons !
+            </button>
+        </div>
+    </div>
+
+    <!-- Modale de Victoire -->
+    <div id="victory-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 text-center shadow-2xl border-4 border-amber-400">
+            <div class="text-6xl mb-3 animate-bounce">🏆</div>
+            <h3 class="text-3xl font-bold text-slate-800 mb-1" id="winner-title">Victoire !</h3>
+            <p class="text-slate-600 mb-6" id="winner-subtitle">Joueur 1 a atteint la case 100 !</p>
+            <button id="play-again-btn" class="w-full bg-amber-500 hover:bg-amber-600 text-white font-game font-bold text-lg py-3 rounded-2xl shadow-lg transition">
+                🔄 Rejouer une partie
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * DICTIONNAIRE BILINGUE (FRENCH / ENGLISH)
+         * ============================================================================
+         */
+        const TRANSLATIONS = {
+            fr: {
+                pageTitle: 'Serpents et Échelles - Simulateur Complet',
+                mainTitle: 'Serpents & Échelles',
+                mainSubtitle: 'Le jeu de plateau classique interactif',
+                soundOn: 'Son activé',
+                soundOff: 'Son coupé',
+                soundTitle: 'Activer ou couper le son',
+                rulesBtn: 'Règles',
+                startBadge: 'Départ',
+                legendLadder: 'Échelle : Monte vers le haut',
+                legendSnake: 'Serpent : Glisse vers le bas',
+                legendGoalTitle: '🏁 Case 100 :',
+                legendGoalDesc: 'Victoire exacte !',
+                configTitle: 'Configuration',
+                newGame: 'Nouvelle partie',
+                gameModeLabel: 'Mode de jeu',
+                opt1p: '1 Joueur vs Ordinateur (IA)',
+                opt2p: '2 Joueurs (Local)',
+                opt3p: '3 Joueurs (Local)',
+                opt4p: '4 Joueurs (Local)',
+                ruleSixLabel: 'Règle du 6',
+                optSixBonus: 'Rejouer si on fait un 6',
+                optSixNormal: 'Tour normal (pas de bonus)',
+                playersSectionTitle: 'Joueurs & Pseudos',
+                playersEditHint: 'Cliquez sur un nom pour le modifier',
+                playerDefault: (n) => `Joueur ${n}`,
+                aiDefault: 'Ordinateur (IA)',
+                editNameTitle: 'Modifier le pseudo',
+                squareBadge: (pos) => `Case ${pos}`,
+                turnAI: (name) => `🤖 Tour de : ${name}...`,
+                turnHuman: (name) => `🎲 Tour de : ${name}`,
+                gameOverBanner: '🏆 Partie terminée !',
+                diceContainerTitle: 'Cliquez pour lancer le dé',
+                resultLabel: 'Résultat :',
+                rollBtn: 'Lancer le dé',
+                shortcutHint: "Raccourci : Barre d'espace",
+                logTitle: 'Journal de la partie',
+                turnCounter: (t) => `Tour ${t}`,
+                laddersBoxTitle: '🪜 Échelles (8)',
+                snakesBoxTitle: '🐍 Serpents (8)',
+                creditLabel: 'Crédit HTML',
+                logNewGame: (count) => `🎮 Nouvelle partie lancée (${count} joueurs). Tous les pions démarrent sur la case 1 !`,
+                logBounce: (name, dice, pos) => `<strong>${name}</strong> fait <strong>${dice}</strong>, dépasse 100 et rebondit sur la case <strong>${pos}</strong>.`,
+                logMove: (name, dice, start, pos) => `<strong>${name}</strong> fait <strong>${dice}</strong> et avance de ${start} à <strong>${pos}</strong>.`,
+                logWin: (name) => `🏆 <strong>${name}</strong> atteint la case 100 et remporte la partie !`,
+                logLadder: (name, from, to) => `🪜 Bravo ! <strong>${name}</strong> grimpe à l'échelle (${from} ➔ <strong>${to}</strong>) !`,
+                logSnake: (name, from, to) => `🐍 Oups ! <strong>${name}</strong> glisse sur un serpent (${from} ➔ <strong>${to}</strong>).`,
+                logBonusSix: (name) => `⭐ <strong>${name}</strong> a fait un 6 et rejoue !`,
+                logRuleSixUpdated: (bonus) => `⚙️ Règle du 6 mise à jour : ${bonus ? 'Rejouer sur un 6 activé' : 'Tour normal'}.`,
+                winnerTitle: (name) => `Victoire de ${name} !`,
+                winnerSubtitle: (turns) => `Félicitations ! La case 100 a été atteinte en ${turns} tours.`,
+                playAgainBtn: '🔄 Rejouer une partie',
+                rulesModalTitle: 'Règles du jeu',
+                gotItBtn: "C'est compris, jouons !",
+                rulesItems: [
+                    '<strong>Objectif :</strong> Soyez le premier joueur à atteindre exactement la <strong>case 100</strong> en partant de la case 1.',
+                    '<strong>Déplacement :</strong> Lancez le dé et avancez votre pion case par case en suivant la numérotation en zig-zag.',
+                    "<strong>Échelles :</strong> Si vous terminez votre mouvement au bas d'une échelle, vous grimpez immédiatement jusqu'à son sommet !",
+                    "<strong>Serpents :</strong> Si vous tombez sur la tête d'un serpent, vous glissez malheureusement jusqu'au bout de sa queue.",
+                    '<strong>Rebond à 100 & Bonus 6 :</strong> Si votre lancer dépasse 100, votre pion rebondit en arrière du surplus. Faire un <strong>6</strong> offre un lancer supplémentaire (activé par défaut).'
+                ]
+            },
+            en: {
+                pageTitle: 'Snakes and Ladders - Full Simulator',
+                mainTitle: 'Snakes & Ladders',
+                mainSubtitle: 'The interactive classic board game',
+                soundOn: 'Sound on',
+                soundOff: 'Sound muted',
+                soundTitle: 'Mute or unmute sound',
+                rulesBtn: 'Rules',
+                startBadge: 'Start',
+                legendLadder: 'Ladder: Climbs up',
+                legendSnake: 'Snake: Slides down',
+                legendGoalTitle: '🏁 Square 100:',
+                legendGoalDesc: 'Exact win!',
+                configTitle: 'Settings',
+                newGame: 'New game',
+                gameModeLabel: 'Game mode',
+                opt1p: '1 Player vs Computer (AI)',
+                opt2p: '2 Players (Local)',
+                opt3p: '3 Players (Local)',
+                opt4p: '4 Players (Local)',
+                ruleSixLabel: 'Rule of 6',
+                optSixBonus: 'Roll again on a 6',
+                optSixNormal: 'Normal turn (no bonus)',
+                playersSectionTitle: 'Players & Nicknames',
+                playersEditHint: 'Click a name to edit it',
+                playerDefault: (n) => `Player ${n}`,
+                aiDefault: 'Computer (AI)',
+                editNameTitle: 'Edit nickname',
+                squareBadge: (pos) => `Square ${pos}`,
+                turnAI: (name) => `🤖 Turn: ${name}...`,
+                turnHuman: (name) => `🎲 Turn: ${name}`,
+                gameOverBanner: '🏆 Game over!',
+                diceContainerTitle: 'Click to roll the dice',
+                resultLabel: 'Result:',
+                rollBtn: 'Roll dice',
+                shortcutHint: 'Shortcut: Spacebar',
+                logTitle: 'Game log',
+                turnCounter: (t) => `Turn ${t}`,
+                laddersBoxTitle: '🪜 Ladders (8)',
+                snakesBoxTitle: '🐍 Snakes (8)',
+                creditLabel: 'Credit HTML',
+                logNewGame: (count) => `🎮 New game started (${count} players). All tokens start on square 1!`,
+                logBounce: (name, dice, pos) => `<strong>${name}</strong> rolled <strong>${dice}</strong>, passed 100 and bounced back to square <strong>${pos}</strong>.`,
+                logMove: (name, dice, start, pos) => `<strong>${name}</strong> rolled <strong>${dice}</strong> and moved from ${start} to <strong>${pos}</strong>.`,
+                logWin: (name) => `🏆 <strong>${name}</strong> reached square 100 and wins the game!`,
+                logLadder: (name, from, to) => `🪜 Awesome! <strong>${name}</strong> climbed a ladder (${from} ➔ <strong>${to}</strong>)!`,
+                logSnake: (name, from, to) => `🐍 Oops! <strong>${name}</strong> slid down a snake (${from} ➔ <strong>${to}</strong>).`,
+                logBonusSix: (name) => `⭐ <strong>${name}</strong> rolled a 6 and gets a bonus roll!`,
+                logRuleSixUpdated: (bonus) => `⚙️ Rule of 6 updated: ${bonus ? 'Bonus roll on 6 enabled' : 'Normal turn'}.`,
+                winnerTitle: (name) => `${name} Wins!`,
+                winnerSubtitle: (turns) => `Congratulations! Square 100 was reached in ${turns} turns.`,
+                playAgainBtn: '🔄 Play again',
+                rulesModalTitle: 'Game Rules',
+                gotItBtn: "Got it, let's play!",
+                rulesItems: [
+                    '<strong>Objective:</strong> Be the first player to reach <strong>square 100</strong> exactly, starting from square 1.',
+                    '<strong>Movement:</strong> Roll the dice and move your token square by square following the zig-zag numbering.',
+                    '<strong>Ladders:</strong> If you land at the bottom of a ladder, you immediately climb up to its top!',
+                    '<strong>Snakes:</strong> If you land on the head of a snake, you unfortunately slide down to the tip of its tail.',
+                    '<strong>Bounce at 100 & Bonus 6:</strong> If your roll goes past 100, your token bounces back by the extra amount. Rolling a <strong>6</strong> grants an extra roll (enabled by default).'
+                ]
+            }
+        };
+
+        /**
+         * ============================================================================
+         * CONFIGURATION ET DONNÉES DU JEU
+         * ============================================================================
+         */
+        
+        // Définition des échelles (clé: case départ bas, valeur: case arrivée haut)
+        const LADDERS = {
+            4: 14,
+            9: 31,
+            20: 38,
+            28: 84,
+            40: 59,
+            51: 67,
+            63: 81,
+            71: 91
+        };
+
+        // Définition des serpents (clé: case tête haut, valeur: case queue bas)
+        const SNAKES = {
+            17: 7,
+            54: 34,
+            62: 19,
+            64: 60,
+            87: 24,
+            93: 73,
+            95: 75,
+            99: 78
+        };
+
+        // Palette de couleurs des serpents pour un rendu visuel riche et varié
+        const SNAKE_PALETTES = [
+            { body: '#ef4444', stripe: '#fca5a5', dark: '#991b1b' }, // Rouge corail
+            { body: '#8b5cf6', stripe: '#ddd6fe', dark: '#5b21b6' }, // Violet royal
+            { body: '#ec4899', stripe: '#fbcfe8', dark: '#9d174d' }, // Rose magenta
+            { body: '#06b6d4', stripe: '#cffafe', dark: '#155e75' }, // Cyan tropical
+            { body: '#f97316', stripe: '#fed7aa', dark: '#9a3412' }, // Orange vif
+            { body: '#10b981', stripe: '#a7f3d0', dark: '#065f46' }, // Émeraude
+            { body: '#6366f1', stripe: '#e0e7ff', dark: '#3730a3' }, // Indigo
+            { body: '#e11d48', stripe: '#ffe4e6', dark: '#881337' }  // Cramoisi
+        ];
+
+        // Configuration visuelle des joueurs
+        const PLAYER_CONFIGS = [
+            { id: 0, name: 'Joueur 1', short: 'J1', color: '#2563eb', bgLight: '#dbeafe', textDark: '#1e40af', isAI: false },
+            { id: 1, name: 'Joueur 2', short: 'J2', color: '#dc2626', bgLight: '#fee2e2', textDark: '#991b1b', isAI: false },
+            { id: 2, name: 'Joueur 3', short: 'J3', color: '#16a34a', bgLight: '#dcfce7', textDark: '#166534', isAI: false },
+            { id: 3, name: 'Joueur 4', short: 'J4', color: '#d97706', bgLight: '#fef3c7', textDark: '#92400e', isAI: false }
+        ];
+
+        // Angles de rotation 3D pour afficher chaque face du dé
+        const DICE_ROTATIONS = {
+            1: 'rotateX(0deg) rotateY(0deg)',
+            2: 'rotateX(0deg) rotateY(-90deg)',
+            3: 'rotateX(0deg) rotateY(-180deg)',
+            4: 'rotateX(0deg) rotateY(90deg)',
+            5: 'rotateX(-90deg) rotateY(0deg)',
+            6: 'rotateX(90deg) rotateY(0deg)'
+        };
+
+        // État global du jeu
+        let gameState = {
+            lang: 'fr',
+            players: [],
+            currentPlayerIndex: 0,
+            isAnimating: false,
+            gameOver: false,
+            turnNumber: 1,
+            soundEnabled: true,
+            bonusOnSix: true
+        };
+
+        function t() {
+            return TRANSLATIONS[gameState.lang];
+        }
+
+        /**
+         * ============================================================================
+         * SYNTHÉTISEUR AUDIO (WEB AUDIO API) - AUCUN FICHIER EXTERNE REQUIS
+         * ============================================================================
+         */
+        class SoundEffects {
+            constructor() {
+                this.ctx = null;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            playTone(freq, type, duration, startTime = 0, volume = 0.15) {
+                if (!gameState.soundEnabled) return;
+                try {
+                    this.init();
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, this.ctx.currentTime + startTime);
+                    
+                    gain.gain.setValueAtTime(volume, this.ctx.currentTime + startTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + startTime + duration);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+
+                    osc.start(this.ctx.currentTime + startTime);
+                    osc.stop(this.ctx.currentTime + startTime + duration);
+                } catch (e) {
+                    // Ignore les erreurs audio si bloquées par le navigateur avant interaction
+                }
+            }
+
+            playDiceRoll() {
+                for (let i = 0; i < 6; i++) {
+                    this.playTone(250 + Math.random() * 200, 'triangle', 0.05, i * 0.08, 0.1);
+                }
+            }
+
+            playStep(stepIndex) {
+                const freq = 350 + (stepIndex % 6) * 45;
+                this.playTone(freq, 'sine', 0.1, 0, 0.14);
+            }
+
+            playLadder() {
+                const notes = [330, 392, 494, 587, 659, 784];
+                notes.forEach((n, idx) => {
+                    this.playTone(n, 'triangle', 0.15, idx * 0.07, 0.18);
+                });
+            }
+
+            playSnake() {
+                if (!gameState.soundEnabled) return;
+                try {
+                    this.init();
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(420, this.ctx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(110, this.ctx.currentTime + 0.65);
+
+                    gain.gain.setValueAtTime(0.15, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.65);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + 0.65);
+                } catch (e) {}
+            }
+
+            playVictory() {
+                const melody = [523.25, 659.25, 783.99, 1046.50, 783.99, 1046.50];
+                const times = [0, 0.12, 0.24, 0.36, 0.55, 0.70];
+                melody.forEach((freq, i) => {
+                    this.playTone(freq, 'triangle', 0.25, times[i], 0.22);
+                });
+            }
+        }
+
+        const sfx = new SoundEffects();
+
+        /**
+         * ============================================================================
+         * GÉOMÉTRIE DU PLATEAU EN BOUSTROPHÉDON (ZIG-ZAG 1 À 100)
+         * ============================================================================
+         */
+        
+        /**
+         * Calcule la ligne (0 en haut à 9 en bas) et la colonne (0 à gauche à 9 à droite)
+         * pour un numéro de case donné (1 à 100).
+         */
+        function getGridCoords(cellNumber) {
+            const zeroBased = cellNumber - 1;
+            const rowFromBottom = Math.floor(zeroBased / 10); // 0 pour 1..10, 9 pour 91..100
+            const visualRow = 9 - rowFromBottom; // 9 en bas, 0 en haut
+            
+            const colInRow = zeroBased % 10;
+            // Si la rangée depuis le bas est paire (0, 2, 4...), on va de gauche à droite
+            // Si elle est impaire (1, 3, 5...), on va de droite à gauche
+            const visualCol = (rowFromBottom % 2 === 0) ? colInRow : (9 - colInRow);
+            
+            return { row: visualRow, col: visualCol };
+        }
+
+        /**
+         * Retourne les coordonnées en pourcentage (0 à 100) du centre d'une case
+         */
+        function getCellCenterPercent(cellNumber) {
+            if (cellNumber <= 0) {
+                // Position de départ juste à l'extérieur en bas à gauche
+                return { x: 5, y: 95 };
+            }
+            const { row, col } = getGridCoords(cellNumber);
+            return {
+                x: col * 10 + 5,
+                y: row * 10 + 5
+            };
+        }
+
+        /**
+         * ============================================================================
+         * CONSTRUCTION VISUELLE DU PLATEAU, DES ÉCHELLES ET DES SERPENTS (SVG)
+         * ============================================================================
+         */
+        function buildBoard() {
+            const grid = document.getElementById('board-grid');
+            grid.innerHTML = '';
+
+            // Palette pastel alternée pour les cases du plateau
+            const cellColors = [
+                'bg-amber-50 text-amber-900',
+                'bg-emerald-50 text-emerald-900',
+                'bg-sky-50 text-sky-900',
+                'bg-rose-50 text-rose-900',
+                'bg-violet-50 text-violet-900'
+            ];
+
+            // Remplissage des 100 cases de haut en bas (visualRow 0 à 9)
+            for (let r = 0; r < 10; r++) {
+                for (let c = 0; c < 10; c++) {
+                    const rowFromBottom = 9 - r;
+                    const colInRow = (rowFromBottom % 2 === 0) ? c : (9 - c);
+                    const cellNum = rowFromBottom * 10 + colInRow + 1;
+
+                    const cell = document.createElement('div');
+                    const colorClass = cellColors[(r + c) % cellColors.length];
+                    cell.className = `cell ${colorClass}`;
+                    cell.dataset.cell = cellNum;
+
+                    // Mise en valeur spéciale des cases 1 et 100
+                    if (cellNum === 1) {
+                        cell.className = 'cell bg-emerald-200 text-emerald-950 font-bold';
+                    } else if (cellNum === 100) {
+                        cell.className = 'cell bg-amber-300 text-amber-950 font-bold';
+                    }
+
+                    const numSpan = document.createElement('span');
+                    numSpan.className = 'cell-number';
+                    numSpan.textContent = cellNum;
+                    cell.appendChild(numSpan);
+
+                    // Petit badge discret sur les cases spéciales
+                    if (cellNum === 1) {
+                        const badge = document.createElement('span');
+                        badge.id = 'start-cell-badge';
+                        badge.className = 'text-[9px] sm:text-[10px] uppercase tracking-tighter text-emerald-800 font-bold self-end';
+                        badge.textContent = t().startBadge;
+                        cell.appendChild(badge);
+                    } else if (cellNum === 100) {
+                        const badge = document.createElement('span');
+                        badge.className = 'text-xs sm:text-sm self-end';
+                        badge.textContent = '👑';
+                        cell.appendChild(badge);
+                    }
+
+                    grid.appendChild(cell);
+                }
+            }
+
+            drawSnakesAndLaddersSVG();
+            populateLegendSummaries();
+        }
+
+        /**
+         * Dessine les échelles en bois et les serpents sinueux dans le calque SVG (1000x1000)
+         */
+        function drawSnakesAndLaddersSVG() {
+            const svg = document.getElementById('overlay-svg');
+            svg.innerHTML = '';
+
+            // Ajout des définitions d'ombres portées SVG
+            const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
+            defs.innerHTML = `
+                <filter id="drop-shadow" x="-20%" y="-20%" width="140%" height="140%">
+                    <feDropShadow dx="2" dy="4" stdDeviation="3" flood-color="#000000" flood-opacity="0.28"/>
+                </filter>
+            `;
+            svg.appendChild(defs);
+
+            // 1. Dessin des ÉCHELLES
+            Object.entries(LADDERS).forEach(([startStr, endStr]) => {
+                const start = parseInt(startStr);
+                const end = parseInt(endStr);
+                const p1 = getCellCenterPercent(start);
+                const p2 = getCellCenterPercent(end);
+
+                // Conversion en coordonnées SVG 0..1000
+                const x1 = p1.x * 10, y1 = p1.y * 10;
+                const x2 = p2.x * 10, y2 = p2.y * 10;
+
+                const dx = x2 - x1;
+                const dy = y2 - y1;
+                const length = Math.hypot(dx, dy);
+                const angle = Math.atan2(dy, dx);
+
+                // Vecteur perpendiculaire pour les deux montants de l'échelle
+                const halfWidth = 17;
+                const perpX = -Math.sin(angle) * halfWidth;
+                const perpY = Math.cos(angle) * halfWidth;
+
+                const group = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+                group.setAttribute('filter', 'url(#drop-shadow)');
+
+                // Barreaux de l'échelle
+                const rungSpacing = 34;
+                const numRungs = Math.floor(length / rungSpacing);
+                for (let i = 1; i < numRungs; i++) {
+                    const tVal = i / numRungs;
+                    const rx = x1 + dx * tVal;
+                    const ry = y1 + dy * tVal;
+
+                    const rung = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                    rung.setAttribute('x1', rx - perpX);
+                    rung.setAttribute('y1', ry - perpY);
+                    rung.setAttribute('x2', rx + perpX);
+                    rung.setAttribute('y2', ry + perpY);
+                    rung.setAttribute('stroke', '#d97706');
+                    rung.setAttribute('stroke-width', '7');
+                    rung.setAttribute('stroke-linecap', 'round');
+                    group.appendChild(rung);
+                }
+
+                // Deux montants latéraux en bois
+                [-1, 1].forEach(side => {
+                    const rail = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                    rail.setAttribute('x1', x1 + perpX * side);
+                    rail.setAttribute('y1', y1 + perpY * side);
+                    rail.setAttribute('x2', x2 + perpX * side);
+                    rail.setAttribute('y2', y2 + perpY * side);
+                    rail.setAttribute('stroke', '#92400e');
+                    rail.setAttribute('stroke-width', '8');
+                    rail.setAttribute('stroke-linecap', 'round');
+                    group.appendChild(rail);
+
+                    // Reflet clair sur le bois
+                    const highlight = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                    highlight.setAttribute('x1', x1 + perpX * side);
+                    highlight.setAttribute('y1', y1 + perpY * side);
+                    highlight.setAttribute('x2', x2 + perpX * side);
+                    highlight.setAttribute('y2', y2 + perpY * side);
+                    highlight.setAttribute('stroke', '#fbbf24');
+                    highlight.setAttribute('stroke-width', '2.5');
+                    highlight.setAttribute('stroke-linecap', 'round');
+                    group.appendChild(highlight);
+                });
+
+                svg.appendChild(group);
+            });
+
+            // 2. Dessin des SERPENTS
+            Object.entries(SNAKES).forEach(([headStr, tailStr], index) => {
+                const head = parseInt(headStr);
+                const tail = parseInt(tailStr);
+                const pHead = getCellCenterPercent(head);
+                const pTail = getCellCenterPercent(tail);
+
+                const x1 = pHead.x * 10, y1 = pHead.y * 10;
+                const x2 = pTail.x * 10, y2 = pTail.y * 10;
+
+                const palette = SNAKE_PALETTES[index % SNAKE_PALETTES.length];
+                const dx = x2 - x1;
+                const dy = y2 - y1;
+                const dist = Math.hypot(dx, dy);
+                const nx = -dy / dist;
+                const ny = dx / dist;
+
+                // Création d'une courbe sinueuse (courbe de Bézier cubique)
+                const waveAmp = Math.min(85, dist * 0.25) * (index % 2 === 0 ? 1 : -1);
+                const cp1x = x1 + dx * 0.33 + nx * waveAmp;
+                const cp1y = y1 + dy * 0.33 + ny * waveAmp;
+                const cp2x = x1 + dx * 0.66 - nx * waveAmp;
+                const cp2y = y1 + dy * 0.66 - ny * waveAmp;
+
+                const pathData = `M ${x1} ${y1} C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${x2} ${y2}`;
+
+                const group = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+                group.setAttribute('filter', 'url(#drop-shadow)');
+
+                // Corps principal du serpent
+                const body = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                body.setAttribute('d', pathData);
+                body.setAttribute('fill', 'none');
+                body.setAttribute('stroke', palette.body);
+                body.setAttribute('stroke-width', '18');
+                body.setAttribute('stroke-linecap', 'round');
+                group.appendChild(body);
+
+                // Motif rayé/écailles sur le dos du serpent
+                const stripes = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                stripes.setAttribute('d', pathData);
+                stripes.setAttribute('fill', 'none');
+                stripes.setAttribute('stroke', palette.stripe);
+                stripes.setAttribute('stroke-width', '7');
+                stripes.setAttribute('stroke-dasharray', '10 16');
+                stripes.setAttribute('stroke-linecap', 'round');
+                group.appendChild(stripes);
+
+                // Langue fourchue rouge sortant de la tête
+                const headAngle = Math.atan2(cp1y - y1, cp1x - x1) + Math.PI;
+                const tongueX = x1 + Math.cos(headAngle) * 24;
+                const tongueY = y1 + Math.sin(headAngle) * 24;
+                const tongue = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                tongue.setAttribute('d', `M ${x1} ${y1} L ${tongueX} ${tongueY} M ${tongueX} ${tongueY} L ${tongueX + Math.cos(headAngle + 0.4)*8} ${tongueY + Math.sin(headAngle + 0.4)*8} M ${tongueX} ${tongueY} L ${tongueX + Math.cos(headAngle - 0.4)*8} ${tongueY + Math.sin(headAngle - 0.4)*8}`);
+                tongue.setAttribute('stroke', '#dc2626');
+                tongue.setAttribute('stroke-width', '3');
+                tongue.setAttribute('stroke-linecap', 'round');
+                group.appendChild(tongue);
+
+                // Tête du serpent
+                const headCircle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                headCircle.setAttribute('cx', x1);
+                headCircle.setAttribute('cy', y1);
+                headCircle.setAttribute('r', '16');
+                headCircle.setAttribute('fill', palette.body);
+                headCircle.setAttribute('stroke', palette.dark);
+                headCircle.setAttribute('stroke-width', '3');
+                group.appendChild(headCircle);
+
+                // Yeux du serpent
+                const eyeOffsetAngle1 = headAngle + 0.65;
+                const eyeOffsetAngle2 = headAngle - 0.65;
+                [eyeOffsetAngle1, eyeOffsetAngle2].forEach(ang => {
+                    const ex = x1 + Math.cos(ang) * 8;
+                    const ey = y1 + Math.sin(ang) * 8;
+
+                    const eyeWhite = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                    eyeWhite.setAttribute('cx', ex);
+                    eyeWhite.setAttribute('cy', ey);
+                    eyeWhite.setAttribute('r', '4.5');
+                    eyeWhite.setAttribute('fill', '#ffffff');
+                    group.appendChild(eyeWhite);
+
+                    const pupil = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                    pupil.setAttribute('cx', ex + Math.cos(headAngle) * 1.5);
+                    pupil.setAttribute('cy', ey + Math.sin(headAngle) * 1.5);
+                    pupil.setAttribute('r', '2.2');
+                    pupil.setAttribute('fill', '#0f172a');
+                    group.appendChild(pupil);
+                });
+
+                svg.appendChild(group);
+            });
+        }
+
+        /**
+         * Remplit les listes récapitulatives des échelles et serpents dans le panneau latéral
+         */
+        function populateLegendSummaries() {
+            const laddersEl = document.getElementById('ladders-summary');
+            const snakesEl = document.getElementById('snakes-summary');
+
+            laddersEl.textContent = Object.entries(LADDERS)
+                .map(([a, b]) => `${a}→${b}`)
+                .join(', ');
+
+            snakesEl.textContent = Object.entries(SNAKES)
+                .map(([a, b]) => `${a}→${b}`)
+                .join(', ');
+        }
+
+        /**
+         * ============================================================================
+         * GESTION DE LA LANGUE (FRENCH / ENGLISH)
+         * ============================================================================
+         */
+        function applyLanguage(newLang) {
+            const prevLang = gameState.lang;
+            gameState.lang = newLang;
+            const tr = t();
+
+            document.documentElement.lang = newLang;
+            document.getElementById('page-title').textContent = tr.pageTitle;
+            document.getElementById('main-title').textContent = tr.mainTitle;
+            document.getElementById('main-subtitle').textContent = tr.mainSubtitle;
+
+            // Crédit HTML
+            document.getElementById('credit-label').textContent = tr.creditLabel;
+
+            // Bouton son & règles
+            const soundBtn = document.getElementById('toggle-sound-btn');
+            soundBtn.title = tr.soundTitle;
+            document.getElementById('sound-label').textContent = gameState.soundEnabled ? tr.soundOn : tr.soundOff;
+            document.getElementById('rules-btn-label').textContent = tr.rulesBtn;
+
+            // Case Départ sur le plateau
+            const startBadge = document.getElementById('start-cell-badge');
+            if (startBadge) startBadge.textContent = tr.startBadge;
+
+            // Légende sous le plateau
+            document.getElementById('legend-ladder').textContent = tr.legendLadder;
+            document.getElementById('legend-snake').textContent = tr.legendSnake;
+            document.getElementById('legend-goal-title').textContent = tr.legendGoalTitle;
+            document.getElementById('legend-goal-desc').textContent = tr.legendGoalDesc;
+
+            // Panneau Configuration
+            document.getElementById('config-title').textContent = tr.configTitle;
+            document.getElementById('new-game-label').textContent = tr.newGame;
+            document.getElementById('label-game-mode').textContent = tr.gameModeLabel;
+            document.getElementById('opt-1p').textContent = tr.opt1p;
+            document.getElementById('opt-2p').textContent = tr.opt2p;
+            document.getElementById('opt-3p').textContent = tr.opt3p;
+            document.getElementById('opt-4p').textContent = tr.opt4p;
+            document.getElementById('label-rule-six').textContent = tr.ruleSixLabel;
+            document.getElementById('opt-six-bonus').textContent = tr.optSixBonus;
+            document.getElementById('opt-six-normal').textContent = tr.optSixNormal;
+            document.getElementById('players-section-title').textContent = tr.playersSectionTitle;
+            document.getElementById('players-edit-hint').textContent = tr.playersEditHint;
+
+            // Zone de dé
+            document.getElementById('dice-container').title = tr.diceContainerTitle;
+            document.getElementById('result-label').textContent = tr.resultLabel;
+            document.getElementById('roll-btn-label').textContent = tr.rollBtn;
+            document.getElementById('shortcut-hint').textContent = tr.shortcutHint;
+
+            // Journal & résumés
+            document.getElementById('log-title').textContent = tr.logTitle;
+            document.getElementById('turn-counter').textContent = tr.turnCounter(gameState.turnNumber);
+            document.getElementById('ladders-box-title').textContent = tr.laddersBoxTitle;
+            document.getElementById('snakes-box-title').textContent = tr.snakesBoxTitle;
+
+            // Modale Règles
+            document.getElementById('rules-modal-title').textContent = tr.rulesModalTitle;
+            document.getElementById('got-it-btn').textContent = tr.gotItBtn;
+            const rulesListItems = document.querySelectorAll('#rules-list li span:last-child');
+            rulesListItems.forEach((span, idx) => {
+                if (tr.rulesItems[idx]) span.innerHTML = tr.rulesItems[idx];
+            });
+
+            // Modale Victoire
+            document.getElementById('play-again-btn').textContent = tr.playAgainBtn;
+
+            // Mise à jour des noms par défaut des joueurs s'ils n'ont pas été personnalisés
+            const prevTr = TRANSLATIONS[prevLang];
+            gameState.players.forEach((p, idx) => {
+                if (p.isAI) {
+                    if (!p.customName || p.name === prevTr.aiDefault) {
+                        p.name = tr.aiDefault;
+                        p.short = newLang === 'en' ? 'AI' : 'IA';
+                    }
+                } else {
+                    if (!p.customName || p.name === prevTr.playerDefault(idx + 1)) {
+                        p.name = tr.playerDefault(idx + 1);
+                        p.short = newLang === 'en' ? `P${idx + 1}` : `J${idx + 1}`;
+                    }
+                }
+                const token = document.getElementById(`token-${idx}`);
+                if (token) token.textContent = p.short;
+            });
+
+            updateUI();
+        }
+
+        /**
+         * ============================================================================
+         * GESTION DES JOUEURS ET POSITIONNEMENT DES PIONS
+         * ============================================================================
+         */
+        function initGame() {
+            const mode = document.getElementById('game-mode').value;
+            const tr = t();
+            gameState.bonusOnSix = document.getElementById('rule-six').value === 'bonus';
+            gameState.currentPlayerIndex = 0;
+            gameState.isAnimating = false;
+            gameState.gameOver = false;
+            gameState.turnNumber = 1;
+
+            // Création des joueurs selon le mode choisi
+            gameState.players = [];
+            if (mode === '1p') {
+                gameState.players.push({
+                    ...PLAYER_CONFIGS[0],
+                    name: tr.playerDefault(1),
+                    short: gameState.lang === 'en' ? 'P1' : 'J1',
+                    position: 1,
+                    isAI: false,
+                    customName: false
+                });
+                gameState.players.push({
+                    ...PLAYER_CONFIGS[1],
+                    name: tr.aiDefault,
+                    short: gameState.lang === 'en' ? 'AI' : 'IA',
+                    position: 1,
+                    isAI: true,
+                    customName: false
+                });
+            } else {
+                const count = parseInt(mode.replace('p', ''));
+                for (let i = 0; i < count; i++) {
+                    gameState.players.push({
+                        ...PLAYER_CONFIGS[i],
+                        name: tr.playerDefault(i + 1),
+                        short: gameState.lang === 'en' ? `P${i + 1}` : `J${i + 1}`,
+                        position: 1,
+                        isAI: false,
+                        customName: false
+                    });
+                }
+            }
+
+            // Réinitialisation de l'interface
+            document.getElementById('victory-modal').classList.add('hidden');
+            document.getElementById('dice-result-text').textContent = '-';
+            document.getElementById('turn-counter').textContent = tr.turnCounter(1);
+            
+            const logEl = document.getElementById('game-log');
+            logEl.innerHTML = '';
+            addLog(tr.logNewGame(gameState.players.length), 'info');
+
+            renderTokens();
+            updateUI();
+        }
+
+        /**
+         * Génère une initiale courte (2 caractères max) à partir du pseudo saisi
+         */
+        function getShortBadge(player, fallbackIndex) {
+            const clean = (player.name || '').trim();
+            if (!clean) {
+                if (player.isAI) return gameState.lang === 'en' ? 'AI' : 'IA';
+                return gameState.lang === 'en' ? `P${fallbackIndex + 1}` : `J${fallbackIndex + 1}`;
+            }
+            return clean.substring(0, 2).toUpperCase();
+        }
+
+        /**
+         * Crée les éléments DOM des pions des joueurs dans le calque dédié
+         */
+        function renderTokens() {
+            const tokensLayer = document.getElementById('tokens-layer');
+            tokensLayer.innerHTML = '';
+
+            gameState.players.forEach((player, idx) => {
+                const token = document.createElement('div');
+                token.id = `token-${idx}`;
+                token.className = 'player-token';
+                token.style.backgroundColor = player.color;
+                token.textContent = player.short;
+                token.title = `${player.name} (${t().squareBadge(player.position)})`;
+                tokensLayer.appendChild(token);
+            });
+
+            updateTokensPositions();
+        }
+
+        /**
+         * Met à jour les coordonnées (top, left) des pions avec un léger décalage
+         * lorsque plusieurs joueurs occupent la même case
+         */
+        function updateTokensPositions() {
+            const cellOccupants = {};
+            gameState.players.forEach((p, idx) => {
+                if (!cellOccupants[p.position]) cellOccupants[p.position] = [];
+                cellOccupants[p.position].push(idx);
+            });
+
+            const offsets = [
+                { dx: -1.6, dy: -1.6 },
+                { dx: 1.6, dy: 1.6 },
+                { dx: 1.6, dy: -1.6 },
+                { dx: -1.6, dy: 1.6 }
+            ];
+
+            gameState.players.forEach((player, idx) => {
+                const token = document.getElementById(`token-${idx}`);
+                if (!token) return;
+
+                const center = getCellCenterPercent(player.position);
+                const occupants = cellOccupants[player.position];
+                const slotIndex = occupants.indexOf(idx);
+
+                let offsetX = 0;
+                let offsetY = 0;
+                if (occupants.length > 1) {
+                    const off = offsets[slotIndex % offsets.length];
+                    offsetX = off.dx;
+                    offsetY = off.dy;
+                }
+
+                token.style.left = `${center.x + offsetX}%`;
+                token.style.top = `${center.y + offsetY}%`;
+                token.title = `${player.name} (${t().squareBadge(player.position)})`;
+
+                if (idx === gameState.currentPlayerIndex && !gameState.gameOver) {
+                    token.classList.add('active-turn');
+                } else {
+                    token.classList.remove('active-turn');
+                }
+            });
+        }
+
+        /**
+         * Met à jour les cartes d'état des joueurs (avec édition de pseudo) et la bannière du tour actuel
+         */
+        function updateUI() {
+            const tr = t();
+            const statusContainer = document.getElementById('players-status');
+            statusContainer.innerHTML = '';
+
+            gameState.players.forEach((p, idx) => {
+                const isCurrent = idx === gameState.currentPlayerIndex && !gameState.gameOver;
+                const card = document.createElement('div');
+                card.className = `flex items-center justify-between gap-2 p-2 rounded-xl border transition-all ${
+                    isCurrent 
+                    ? 'border-emerald-500 bg-emerald-50/80 shadow-sm' 
+                    : 'border-slate-100 bg-slate-50'
+                }`;
+
+                // Pastille couleur
+                const dot = document.createElement('span');
+                dot.className = 'w-3.5 h-3.5 rounded-full shrink-0 border border-white shadow-sm';
+                dot.style.backgroundColor = p.color;
+
+                // Champ éditable pour le pseudo du joueur
+                const nameInput = document.createElement('input');
+                nameInput.type = 'text';
+                nameInput.maxLength = 16;
+                nameInput.value = p.name;
+                nameInput.placeholder = p.isAI ? tr.aiDefault : tr.playerDefault(idx + 1);
+                nameInput.title = tr.editNameTitle;
+                nameInput.className = 'w-full min-w-0 bg-transparent hover:bg-white/80 focus:bg-white text-xs font-bold text-slate-800 px-1.5 py-1 rounded-lg border border-transparent focus:border-emerald-400 focus:outline-none transition';
+
+                nameInput.addEventListener('input', (e) => {
+                    const newVal = e.target.value.trim();
+                    p.customName = Boolean(newVal);
+                    p.name = newVal || (p.isAI ? tr.aiDefault : tr.playerDefault(idx + 1));
+                    p.short = getShortBadge(p, idx);
+
+                    // Mise à jour immédiate du pion sur le plateau
+                    const token = document.getElementById(`token-${idx}`);
+                    if (token) {
+                        token.textContent = p.short;
+                        token.title = `${p.name} (${tr.squareBadge(p.position)})`;
+                    }
+
+                    // Mise à jour de la bannière si c'est le tour de ce joueur
+                    if (idx === gameState.currentPlayerIndex && !gameState.gameOver) {
+                        const banner = document.getElementById('turn-banner');
+                        banner.textContent = p.isAI
+                            ? tr.turnAI(p.name)
+                            : tr.turnHuman(p.name);
+                    }
+                });
+
+                // Empêcher la barre d'espace de lancer le dé pendant la saisie d'un pseudo
+                nameInput.addEventListener('keydown', (e) => {
+                    if (e.code === 'Space') {
+                        e.stopPropagation();
+                    }
+                });
+
+                const leftGroup = document.createElement('div');
+                leftGroup.className = 'flex items-center gap-1.5 min-w-0 flex-1';
+                leftGroup.appendChild(dot);
+                leftGroup.appendChild(nameInput);
+
+                // Badge position actuelle
+                const posBadge = document.createElement('span');
+                posBadge.className = 'text-[11px] font-game font-bold px-2 py-0.5 rounded-lg bg-white border border-slate-200 text-slate-700 shrink-0';
+                posBadge.textContent = tr.squareBadge(p.position);
+
+                card.appendChild(leftGroup);
+                card.appendChild(posBadge);
+                statusContainer.appendChild(card);
+            });
+
+            const currentPlayer = gameState.players[gameState.currentPlayerIndex];
+            const banner = document.getElementById('turn-banner');
+            const rollBtn = document.getElementById('roll-btn');
+
+            if (gameState.gameOver) {
+                banner.textContent = tr.gameOverBanner;
+                banner.style.backgroundColor = '#fef3c7';
+                banner.style.color = '#92400e';
+                rollBtn.disabled = true;
+            } else {
+                banner.textContent = currentPlayer.isAI 
+                    ? tr.turnAI(currentPlayer.name)
+                    : tr.turnHuman(currentPlayer.name);
+                banner.style.backgroundColor = currentPlayer.bgLight;
+                banner.style.color = currentPlayer.textDark;
+                rollBtn.disabled = gameState.isAnimating || currentPlayer.isAI;
+            }
+
+            updateTokensPositions();
+        }
+
+        /**
+         * Ajoute une entrée horodatée dans l'historique de la partie
+         */
+        function addLog(message, type = 'normal') {
+            const logEl = document.getElementById('game-log');
+            const entry = document.createElement('div');
+            
+            let styleClass = 'text-slate-700 bg-white border-slate-100';
+            if (type === 'ladder') styleClass = 'text-emerald-900 bg-emerald-100/80 border-emerald-200 font-medium';
+            if (type === 'snake') styleClass = 'text-rose-900 bg-rose-100/80 border-rose-200 font-medium';
+            if (type === 'bonus') styleClass = 'text-amber-900 bg-amber-100/80 border-amber-200 font-medium';
+            if (type === 'win') styleClass = 'text-amber-950 bg-amber-300 border-amber-400 font-bold';
+            if (type === 'info') styleClass = 'text-slate-600 bg-slate-100 border-slate-200 italic';
+
+            entry.className = `p-2 rounded-lg border ${styleClass} transition-all`;
+            entry.innerHTML = message;
+            
+            logEl.prepend(entry);
+        }
+
+        /**
+         * ============================================================================
+         * MÉCANIQUE DU DÉ ET DÉPLACEMENT PAS À PAS
+         * ============================================================================
+         */
+        const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+        async function handleTurn() {
+            if (gameState.isAnimating || gameState.gameOver) return;
+            gameState.isAnimating = true;
+            updateUI();
+
+            const player = gameState.players[gameState.currentPlayerIndex];
+            const cube = document.getElementById('dice-cube');
+            const resultText = document.getElementById('dice-result-text');
+
+            // 1. Animation du lancer de dé 3D
+            sfx.playDiceRoll();
+            resultText.textContent = '...';
+            cube.classList.add('rolling');
+            
+            await sleep(800);
+            
+            const diceValue = Math.floor(Math.random() * 6) + 1;
+            cube.classList.remove('rolling');
+            cube.style.transform = DICE_ROTATIONS[diceValue];
+            resultText.textContent = diceValue;
+
+            // Temps de lecture du résultat du dé avant de commencer à bouger
+            await sleep(550);
+
+            // 2. Calcul du déplacement pas à pas (rythme posé : ~450 ms par case)
+            const startPos = player.position;
+            let targetPos = startPos + diceValue;
+            let bounced = false;
+            let excess = 0;
+
+            if (targetPos > 100) {
+                bounced = true;
+                excess = targetPos - 100;
+                targetPos = 100 - excess;
+            }
+
+            // Avancer jusqu'à 100 (ou jusqu'à targetPos si <= 100)
+            const peakPos = bounced ? 100 : targetPos;
+            for (let pos = startPos + 1; pos <= peakPos; pos++) {
+                player.position = pos;
+                sfx.playStep(pos);
+                updateTokensPositions();
+                await sleep(450);
+            }
+
+            // Si dépassement de 100, reculer case par case (rebond)
+            if (bounced) {
+                await sleep(250);
+                for (let pos = 99; pos >= targetPos; pos--) {
+                    player.position = pos;
+                    sfx.playStep(pos);
+                    updateTokensPositions();
+                    await sleep(450);
+                }
+                addLog(t().logBounce(player.name, diceValue, player.position));
+            } else {
+                addLog(t().logMove(player.name, diceValue, startPos, player.position));
+            }
+
+            // Pause naturelle après l'arrivée sur la case
+            await sleep(450);
+
+            // 3. Vérification de la victoire exacte sur la case 100
+            if (player.position === 100) {
+                gameState.gameOver = true;
+                gameState.isAnimating = false;
+                sfx.playVictory();
+                addLog(t().logWin(player.name), 'win');
+                updateUI();
+                showVictory(player);
+                return;
+            }
+
+            // 4. Vérification des Échelles et des Serpents (glissade lente et lisible)
+            const tokenEl = document.getElementById(`token-${gameState.currentPlayerIndex}`);
+            if (LADDERS[player.position]) {
+                const top = LADDERS[player.position];
+                sfx.playLadder();
+                addLog(t().logLadder(player.name, player.position, top), 'ladder');
+                if (tokenEl) tokenEl.classList.add('slide-special');
+                player.position = top;
+                updateTokensPositions();
+                await sleep(950);
+                if (tokenEl) tokenEl.classList.remove('slide-special');
+            } else if (SNAKES[player.position]) {
+                const bottom = SNAKES[player.position];
+                sfx.playSnake();
+                addLog(t().logSnake(player.name, player.position, bottom), 'snake');
+                if (tokenEl) tokenEl.classList.add('slide-special');
+                player.position = bottom;
+                updateTokensPositions();
+                await sleep(950);
+                if (tokenEl) tokenEl.classList.remove('slide-special');
+            }
+
+            // 5. Gestion de la règle du 6 ou passage au joueur suivant
+            if (diceValue === 6 && gameState.bonusOnSix) {
+                addLog(t().logBonusSix(player.name), 'bonus');
+                gameState.isAnimating = false;
+                updateUI();
+
+                if (player.isAI && !gameState.gameOver) {
+                    await sleep(1200);
+                    handleTurn();
+                }
+            } else {
+                // Passage au joueur suivant
+                gameState.currentPlayerIndex = (gameState.currentPlayerIndex + 1) % gameState.players.length;
+                if (gameState.currentPlayerIndex === 0) {
+                    gameState.turnNumber++;
+                    document.getElementById('turn-counter').textContent = t().turnCounter(gameState.turnNumber);
+                }
+                gameState.isAnimating = false;
+                updateUI();
+
+                // Déclenchement naturel si le prochain joueur est l'Ordinateur (IA)
+                const nextPlayer = gameState.players[gameState.currentPlayerIndex];
+                if (nextPlayer.isAI && !gameState.gameOver) {
+                    await sleep(1250);
+                    handleTurn();
+                }
+            }
+        }
+
+        /**
+         * Affiche la modale de victoire et lance une pluie de confettis
+         */
+        function showVictory(winner) {
+            const tr = t();
+            document.getElementById('winner-title').textContent = tr.winnerTitle(winner.name);
+            document.getElementById('winner-subtitle').textContent = tr.winnerSubtitle(gameState.turnNumber);
+            document.getElementById('victory-modal').classList.remove('hidden');
+
+            const colors = ['#ef4444', '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899'];
+            for (let i = 0; i < 65; i++) {
+                const conf = document.createElement('div');
+                conf.className = 'confetti';
+                conf.style.left = `${Math.random() * 100}vw`;
+                conf.style.top = `-15px`;
+                conf.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                conf.style.borderRadius = Math.random() > 0.5 ? '50%' : '2px';
+                conf.style.animationDuration = `${2 + Math.random() * 2.5}s`;
+                conf.style.animationDelay = `${Math.random() * 0.6}s`;
+                document.body.appendChild(conf);
+
+                setTimeout(() => conf.remove(), 5000);
+            }
+        }
+
+        /**
+         * ============================================================================
+         * ÉCOUTEURS D'ÉVÉNEMENTS ET INITIALISATION
+         * ============================================================================
+         */
+        document.addEventListener('DOMContentLoaded', () => {
+            buildBoard();
+            initGame();
+
+            // Sélecteur de langue FRENCH - ENGLISH
+            document.querySelectorAll('input[name="lang-switch"]').forEach(radio => {
+                radio.addEventListener('change', (e) => {
+                    if (e.target.checked) {
+                        applyLanguage(e.target.value);
+                    }
+                });
+            });
+
+            // Bouton lancer le dé et clic sur le cube 3D
+            document.getElementById('roll-btn').addEventListener('click', handleTurn);
+            document.getElementById('dice-container').addEventListener('click', () => {
+                const current = gameState.players[gameState.currentPlayerIndex];
+                if (!current.isAI) handleTurn();
+            });
+
+            // Raccourci clavier : Barre d'espace pour lancer le dé
+            document.addEventListener('keydown', (e) => {
+                if (e.code === 'Space') {
+                    // Éviter le déclenchement si une modale est ouverte ou si un champ/select est actif
+                    const rulesOpen = !document.getElementById('rules-modal').classList.contains('hidden');
+                    const victoryOpen = !document.getElementById('victory-modal').classList.contains('hidden');
+                    const activeTag = document.activeElement.tagName;
+                    if (rulesOpen || victoryOpen || activeTag === 'SELECT' || activeTag === 'INPUT') return;
+
+                    e.preventDefault();
+                    const current = gameState.players[gameState.currentPlayerIndex];
+                    if (!current.isAI) handleTurn();
+                }
+            });
+
+            // Changement de mode ou de règle relance une partie
+            document.getElementById('game-mode').addEventListener('change', initGame);
+            document.getElementById('rule-six').addEventListener('change', () => {
+                gameState.bonusOnSix = document.getElementById('rule-six').value === 'bonus';
+                addLog(t().logRuleSixUpdated(gameState.bonusOnSix), 'info');
+            });
+
+            // Boutons Nouvelle Partie / Rejouer
+            document.getElementById('new-game-btn').addEventListener('click', initGame);
+            document.getElementById('play-again-btn').addEventListener('click', initGame);
+
+            // Gestion du bouton Son (Mute / Unmute)
+            document.getElementById('toggle-sound-btn').addEventListener('click', () => {
+                gameState.soundEnabled = !gameState.soundEnabled;
+                document.getElementById('sound-icon').textContent = gameState.soundEnabled ? '🔊' : '🔇';
+                document.getElementById('sound-label').textContent = gameState.soundEnabled ? t().soundOn : t().soundOff;
+                if (gameState.soundEnabled) sfx.playStep(2);
+            });
+
+            // Gestion de la modale des Règles
+            const rulesModal = document.getElementById('rules-modal');
+            document.getElementById('toggle-rules-btn').addEventListener('click', () => rulesModal.classList.remove('hidden'));
+            document.getElementById('close-rules-btn').addEventListener('click', () => rulesModal.classList.add('hidden'));
+            document.getElementById('got-it-btn').addEventListener('click', () => rulesModal.classList.add('hidden'));
+            rulesModal.addEventListener('click', (e) => {
+                if (e.target === rulesModal) rulesModal.classList.add('hidden');
+            });
+        });
+    </script>
+</body>
+</html>
